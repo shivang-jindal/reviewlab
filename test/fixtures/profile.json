@@ -1,0 +1,154 @@
+{
+  "version": 1,
+  "subject": {
+    "kind": "user",
+    "id": "@maintainer"
+  },
+  "corpus": {
+    "reviews": 12,
+    "prs": 10,
+    "comments": 30,
+    "windowDays": 730,
+    "builtAt": "2026-01-15T00:00:00.000Z",
+    "source": "fixture"
+  },
+  "verbosity": {
+    "commentsPerPrMedian": 2,
+    "p90": 3,
+    "hardCap": 3
+  },
+  "focusOrder": [
+    "error-handling",
+    "correctness",
+    "logging",
+    "tests",
+    "naming"
+  ],
+  "focusClusters": [
+    {
+      "id": "error-handling",
+      "count": 17
+    },
+    {
+      "id": "correctness",
+      "count": 12
+    },
+    {
+      "id": "logging",
+      "count": 7
+    },
+    {
+      "id": "tests",
+      "count": 6
+    },
+    {
+      "id": "naming",
+      "count": 5
+    },
+    {
+      "id": "api-design",
+      "count": 4
+    },
+    {
+      "id": "comment-style",
+      "count": 4
+    },
+    {
+      "id": "import-order",
+      "count": 4
+    },
+    {
+      "id": "async",
+      "count": 3
+    },
+    {
+      "id": "performance",
+      "count": 3
+    },
+    {
+      "id": "security",
+      "count": 3
+    },
+    {
+      "id": "style",
+      "count": 3
+    },
+    {
+      "id": "documentation",
+      "count": 1
+    },
+    {
+      "id": "types",
+      "count": 1
+    }
+  ],
+  "alwaysFlag": [
+    {
+      "id": "naming",
+      "weight": 1,
+      "evidence": "flagged in 4/4 reviews touching naming"
+    },
+    {
+      "id": "style",
+      "weight": 1,
+      "evidence": "flagged in 3/3 reviews touching style"
+    },
+    {
+      "id": "tests",
+      "weight": 1,
+      "evidence": "flagged in 4/4 reviews touching tests"
+    },
+    {
+      "id": "error-handling",
+      "weight": 0.88,
+      "evidence": "flagged in 7/8 reviews touching error-handling"
+    },
+    {
+      "id": "correctness",
+      "weight": 0.86,
+      "evidence": "flagged in 6/7 reviews touching correctness"
+    },
+    {
+      "id": "security",
+      "weight": 0.5,
+      "evidence": "flagged in 1/2 reviews touching security"
+    }
+  ],
+  "neverFlag": [
+    {
+      "id": "logging",
+      "weight": -1,
+      "evidence": "0 primary flags across 12 reviews; mentioned in 4/12 reviews"
+    },
+    {
+      "id": "comment-style",
+      "weight": -1,
+      "evidence": "0 primary flags across 12 reviews; mentioned in 3/12 reviews"
+    },
+    {
+      "id": "import-order",
+      "weight": -1,
+      "evidence": "0 primary flags across 12 reviews; mentioned in 3/12 reviews"
+    }
+  ],
+  "style": {
+    "tone": "terse",
+    "emoji": false,
+    "prefersQuestion": true,
+    "suggestsConcreteCode": true,
+    "maxCommentLines": 6,
+    "questionRatio": 0.7,
+    "avgLengthChars": 59.3,
+    "suggestionRate": 0.13,
+    "medianWords": 11
+  },
+  "repoConventions": [
+    ".ctx/conventions.md#errors"
+  ],
+  "blindSpots": [],
+  "weights": {},
+  "fallback": false,
+  "warnings": [
+    "2 review(s) excluded (bots / unmerged)"
+  ]
+}

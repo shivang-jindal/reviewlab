@@ -1,0 +1,11 @@
+diff --git a/src/app.js b/src/app.js
+--- a/src/app.js
++++ b/src/app.js
+@@ -1,6 +1,6 @@
+ function main() {
+-  console.log("old");
++  console.log("new");
+   const x = 1;
+   // console.log in a comment stays context
+   return x;
+ }

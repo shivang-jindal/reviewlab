@@ -1,0 +1,18 @@
+diff --git a/src/try.js b/src/try.js
+--- a/src/try.js
++++ b/src/try.js
+@@ -5,9 +5,10 @@ export async function go() {
+   const a = 1;
+   try {
+     await step(a);
+-  } catch (e) {
+-    console.error("handled");
+-  }
++  } catch (e) {}
+   const b = 2;
+-  try { risky(); } catch (err) { recover(); }
++  try { risky(); } catch (err) {}
++  try { safe(); } catch (e) { recover(); }
++  try { x(); } catch (err) {
++  }
+ }

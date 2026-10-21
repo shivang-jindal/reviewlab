@@ -1,0 +1,10 @@
+diff --git a/src/svc.js b/src/svc.js
+--- a/src/svc.js
++++ b/src/svc.js
+@@ -10,1 +10,6 @@
+ const svc = create();
++console.log("debug info");
++const r = fetch(url);
++try { work(); } catch (e) {}
++// TODO: clean up later
++if (a == b) run();

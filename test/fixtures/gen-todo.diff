@@ -1,0 +1,9 @@
+diff --git a/src/feat.js b/src/feat.js
+--- a/src/feat.js
++++ b/src/feat.js
+@@ -10,3 +10,5 @@
+ export function feat() {
++  // TODO: wire up the cache
++  // todo: lowercase is a different convention
+   return 1;
+ }

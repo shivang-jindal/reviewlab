@@ -1,0 +1,34 @@
+{
+  "repo": "acme/tiny",
+  "reviewer": "maintainer",
+  "windowDays": 30,
+  "reviews": [
+    { "id": 1, "pr": 1, "user": "@maintainer", "userType": "Human", "merged": true, "comments": [
+      { "id": 11, "path": "a.ts", "line": 1, "body": "What if this is null?" }
+    ] },
+    { "id": 2, "pr": 2, "user": "@maintainer", "userType": "Human", "merged": true, "comments": [
+      { "id": 21, "path": "b.ts", "line": 2, "body": "Needs a test." }
+    ] },
+    { "id": 3, "pr": 3, "user": "@maintainer", "userType": "Human", "merged": true, "comments": [
+      { "id": 31, "path": "c.ts", "line": 3, "body": "Error is swallowed here." }
+    ] },
+    { "id": 4, "pr": 4, "user": "@maintainer", "userType": "Human", "merged": true, "comments": [
+      { "id": 41, "path": "d.ts", "line": 4, "body": "Rename this please." }
+    ] },
+    { "id": 5, "pr": 5, "user": "@maintainer", "userType": "Human", "merged": true, "comments": [
+      { "id": 51, "path": "e.ts", "line": 5, "body": "Is this a bug?" }
+    ] },
+    { "id": 6, "pr": 6, "user": "@maintainer", "userType": "Human", "merged": true, "comments": [
+      { "id": 61, "path": "f.ts", "line": 6, "body": "Handle the rejection please." }
+    ] },
+    { "id": 7, "pr": 7, "user": "@maintainer", "userType": "Human", "merged": true, "comments": [
+      { "id": 71, "path": "g.ts", "line": 7, "body": "Test coverage looks thin." }
+    ] },
+    { "id": 8, "pr": 8, "user": "@maintainer", "userType": "Human", "merged": true, "comments": [
+      { "id": 81, "path": "h.ts", "line": 8, "body": "Crash on empty input." }
+    ] },
+    { "id": 9, "pr": 9, "user": "@maintainer", "userType": "Human", "merged": true, "comments": [
+      { "id": 91, "path": "i.ts", "line": 9, "body": "Docs are missing here." }
+    ] }
+  ]
+}

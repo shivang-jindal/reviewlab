@@ -1,0 +1,124 @@
+{
+  "repo": "acme/widget",
+  "reviewer": "maintainer",
+  "windowDays": 730,
+  "reviews": [
+    {
+      "id": 1, "pr": 101, "user": "@maintainer", "userType": "Human",
+      "merged": true, "state": "approved", "comments": []
+    },
+    {
+      "id": 2, "pr": 102, "user": "@maintainer", "userType": "Human",
+      "merged": true, "state": "commented",
+      "comments": [
+        { "id": 201, "path": "src/parse.ts", "line": 14, "body": "What happens if `input` is null here? Looks like a crash." }
+      ]
+    },
+    {
+      "id": 3, "pr": 103, "user": "@maintainer", "userType": "Human",
+      "merged": true, "state": "changes_requested",
+      "comments": [
+        { "id": 301, "path": "src/filter.ts", "line": 33, "body": "Can we get a test for this branch? Coverage drops otherwise." }
+      ]
+    },
+    {
+      "id": 4, "pr": 104, "user": "@maintainer", "userType": "Human",
+      "merged": true, "state": "commented",
+      "comments": [
+        { "id": 401, "path": "src/net.ts", "line": 7, "body": "Is this error swallowed? Please handle it or rethrow." }
+      ]
+    },
+    {
+      "id": 5, "pr": 105, "user": "@maintainer", "userType": "Human",
+      "merged": true, "state": "commented",
+      "comments": [
+        { "id": 501, "path": "src/session.ts", "line": 41, "body": "Can the error path leak the token? Redact it before you log anything." },
+        { "id": 502, "path": "src/cli.ts", "line": 9, "body": "Nit: should we rename this to `parseAll` for clarity?\n```js\nconst parseAll = (s) => s.trim();\n```" }
+      ]
+    },
+    {
+      "id": 6, "pr": 106, "user": "@maintainer", "userType": "Human",
+      "merged": true, "state": "commented",
+      "comments": [
+        { "id": 601, "path": "src/write.ts", "line": 22, "body": "What if the socket dies mid-write? That's a correctness bug waiting." },
+        { "id": 602, "path": "src/log.ts", "line": 3, "body": "Should error handling come first here? The logger writes stdout on every call." }
+      ]
+    },
+    {
+      "id": 7, "pr": 107, "user": "@maintainer", "userType": "Human",
+      "merged": true, "state": "commented",
+      "comments": [
+        { "id": 701, "path": "src/index.ts", "line": 1, "body": "Why is lint unhappy about where this import sits? Fix the ordering too." },
+        { "id": 702, "path": "src/range.ts", "line": 58, "body": "Missing test on the boundary case; edge conditions here are tricky." }
+      ]
+    },
+    {
+      "id": 8, "pr": 108, "user": "@maintainer", "userType": "Human",
+      "merged": true, "state": "changes_requested",
+      "comments": [
+        { "id": 801, "path": "src/job.ts", "line": 19, "body": "What happens when this promise rejects? We never handle the rejection." },
+        { "id": 802, "path": "src/util.ts", "line": 4, "body": "Please rename `x` — the comment says nothing." },
+        { "id": 803, "path": "src/session.ts", "line": 12, "body": "Can we redact the token instead of logging it raw? Security first." }
+      ]
+    },
+    {
+      "id": 9, "pr": 109, "user": "@maintainer", "userType": "Human",
+      "merged": true, "state": "commented",
+      "comments": [
+        { "id": 901, "path": "src/parse.ts", "line": 27, "body": "Is this null check missing? Crash risk on empty input." },
+        { "id": 902, "path": "src/job.ts", "line": 55, "body": "Error: we swallow the failure silently in the catch." },
+        { "id": 903, "path": "src/index.ts", "line": 2, "body": "Style nit — aren't the imports out of order?" }
+      ]
+    },
+    {
+      "id": 10, "pr": 110, "user": "@maintainer", "userType": "Human",
+      "merged": true, "state": "commented",
+      "comments": [
+        { "id": 1001, "path": "src/empty.ts", "line": 5, "body": "Can we add a test for the empty case?" },
+        { "id": 1002, "path": "src/write.ts", "line": 30, "body": "What if two writers race here? That's a bug." },
+        { "id": 1003, "path": "src/job.ts", "line": 61, "body": "Please handle the thrown error — is it dropped currently?\n```\nrunSafely(p)\n```" },
+        { "id": 1004, "path": "src/naming.ts", "line": 8, "body": "Naming is off; does the comment above read awkwardly?" }
+      ]
+    },
+    {
+      "id": 11, "pr": 110, "user": "@maintainer", "userType": "Human",
+      "merged": true, "state": "approved",
+      "comments": [
+        { "id": 1101, "path": "src/range.ts", "line": 12, "body": "Is coverage on this branch thin? It needs a spec too." },
+        { "id": 1102, "path": "src/parse.ts", "line": 45, "body": "Null deref possible if the map misses.\n```\nconst value = lookup(key)\n```" },
+        { "id": 1103, "path": "src/session.ts", "line": 20, "body": "Error case prints raw — console output should go through the logger." },
+        { "id": 1104, "path": "src/api.ts", "line": 16, "body": "What's the public API contract here? Breaking this would hurt." },
+        { "id": 1105, "path": "src/cli.ts", "line": 21, "body": "Should we rename the param — does the name lie?" }
+      ]
+    },
+    {
+      "id": 12, "pr": 110, "user": "@maintainer", "userType": "Human",
+      "merged": true, "state": "approved",
+      "comments": [
+        { "id": 1201, "path": "src/slice.ts", "line": 3, "body": "Bug: off-by-one in the slice." },
+        { "id": 1202, "path": "src/job.ts", "line": 74, "body": "Does this catch block do nothing?" },
+        { "id": 1203, "path": "src/cache.ts", "line": 11, "body": "Performance: caching this would help; the slow path runs twice." },
+        { "id": 1204, "path": "README.md", "line": 40, "body": "Do the docs need updating for the new behavior?" },
+        { "id": 1205, "path": "src/types.ts", "line": 6, "body": "The type here should be narrower.\n```\nlet x: string\n```" },
+        { "id": 1206, "path": "src/index.ts", "line": 3, "body": "Fix the lint errors, tidy the comment wording, and sort the imports while you're here." }
+      ]
+    },
+    {
+      "id": 13, "pr": 111, "user": "@github-actions[bot]", "userType": "Bot",
+      "merged": true, "state": "commented",
+      "comments": [
+        { "id": 1301, "path": "src/parse.ts", "line": 1, "body": "Automated check summary looks fine." },
+        { "id": 1302, "path": "src/cli.ts", "line": 1, "body": "Bot note about cache status." }
+      ]
+    },
+    {
+      "id": 14, "pr": 112, "user": "@drive-by", "userType": "Human",
+      "merged": false, "state": "commented",
+      "comments": [
+        { "id": 1401, "path": "src/parse.ts", "line": 2, "body": "Early thoughts before this merges somewhere else entirely." },
+        { "id": 1402, "path": "src/cli.ts", "line": 2, "body": "Unmerged review comment one." },
+        { "id": 1403, "path": "src/cli.ts", "line": 3, "body": "Unmerged review comment two." }
+      ]
+    }
+  ]
+}

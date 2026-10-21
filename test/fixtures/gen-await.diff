@@ -1,0 +1,12 @@
+diff --git a/src/net.js b/src/net.js
+--- a/src/net.js
++++ b/src/net.js
+@@ -1,3 +1,8 @@
+ async function load(url) {
++  const res = fetch(url);
++  const ok = await fetch(url);
++  const data = axios.get(url).catch(noop);
++  const p2 = void fetch(url);
+   return res;
+ }
++fetch(url);

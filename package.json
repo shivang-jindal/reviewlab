@@ -1,0 +1,24 @@
+{
+  "name": "reviewlab",
+  "version": "0.1.0",
+  "description": "AI first-pass code review that sounds like you — abstention-first, citation-enforced, self-hosted.",
+  "type": "module",
+  "bin": {
+    "reviewlab": "./src/cli.js"
+  },
+  "scripts": {
+    "test": "node --test test/"
+  },
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": [
+    "code-review",
+    "ai",
+    "llm",
+    "pull-request",
+    "static-analysis",
+    "self-hosted"
+  ]
+}
