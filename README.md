@@ -215,8 +215,9 @@ node src/cli.js --help
 node src/cli.js profile build --reviews reviews.json --out profile.json
 node src/cli.js run --diff pr.diff --profile profile.json --explain
 node src/cli.js run --diff pr.diff --profile profile.json --format json
+node src/cli.js run --diff pr.diff --profile profile.json --format sarif
 node src/cli.js feedback <comment-id> --up|--down|--nit
-node --test test/   # 28 tests
+node --test test/   # 34 tests
 ```
 
 ## v0 status
@@ -226,7 +227,7 @@ the same diff + profile + overlay + fixed clock produces byte-identical
 output. The funnel that decides what deserves a human's attention *is* the
 product; model-backed generation plugs in on top (v1).
 
-**Shipped, covered by 28 passing tests:**
+**Shipped, covered by 34 passing tests:**
 
 - **Profile build**: a style profile from a corpus of real reviews
   (`--reviews` JSONL), or a GitHub PR fetch path (`--github --pr --token`)
@@ -239,6 +240,10 @@ product; model-backed generation plugs in on top (v1).
   K emitted) with per-filter reasons
 - **Feedback**: `--up`/`--down`/`--nit` overlay per comment id, `note` for
   convention text; overlays shift future runs
+- **Machine formats**: `--format json` (the full review json) and
+  `--format sarif` (SARIF 2.1.0: severity -> error/warning/note levels,
+  topic rules, file+line locations, comment id as fingerprint — drops into
+  code-scanning/CI ingestion byte-identically across runs)
 - **Honesty rails**: abstention is the default answer (a clean PR gets
   "nothing to flag", never filler), diffs are treated as hostile data
   (sanitize), every review is labeled AI-generated in the header, and the
@@ -246,9 +251,9 @@ product; model-backed generation plugs in on top (v1).
 - **Tests**: policy funnel math and caps, citation verification (including
   forged/invalid anchors), sanitize adversarial cases, overlay effects,
   profile extraction, the determinism gate (two runs, identical output), CLI
-  exit codes
+  exit codes, SARIF shape/parity/determinism
 
 **Deferred (v1+, documented, not silently dropped):** LLM provider adapters
 (the zero-dep core stays provider-free; adapters ship as separate packages),
-PR comment posting, the audit-precision dashboard, SARIF output, and the
+PR comment posting, the audit-precision dashboard, and the
 "blind spot" profile section promised in Risks above.

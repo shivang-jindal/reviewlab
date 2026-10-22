@@ -21,7 +21,7 @@ import { fileURLToPath } from 'node:url';
 import { buildProfile, MIN_CORPUS_REVIEWS } from './profile.js';
 import { fetchReviewsCorpus, fetchPrDiff, GitHubError } from './github.js';
 import { runPipeline } from './run.js';
-import { renderFunnel } from './emit.js';
+import { renderFunnel, renderSarif } from './emit.js';
 import {
   DEFAULT_OVERLAY_PATH, readOverlay, writeOverlay, recordVerdict, addNote,
   parseCommentId,
@@ -34,7 +34,7 @@ const HELP = `reviewlab ${VERSION} — AI first-pass code review that sounds lik
 usage:
   reviewlab profile build --reviews <file> [--out <file>] [--subject-id <id>]
   reviewlab profile build --github <owner/repo> --pr <n> --token <t> [--out <file>]
-  reviewlab run --diff <file> --profile <file> [--explain] [--format md|json]
+  reviewlab run --diff <file> --profile <file> [--explain] [--format md|json|sarif]
   reviewlab run --pr <n> --github <owner/repo> --token <t> --profile <file>
   reviewlab explain <same flags as run>       run and print the policy funnel
   reviewlab feedback <comment-id> --up|--down|--nit [--overlay <file>]
@@ -48,7 +48,7 @@ run options:
                          then profile.json)
   --overlay <file>       feedback overlay (default: .reviewlab/overlay.json)
   --explain              print the full policy funnel (N -> M -> K)
-  --format md|json       output format (default md)
+  --format md|json|sarif output format (default md; sarif = SARIF 2.1.0)
   --min-severity <s>     low | medium | high (default medium)
   --min-confidence <n>   0..1 (default 0.75)
   --hard-cap <n>         override the profile's p90 hard cap
@@ -240,7 +240,7 @@ async function cmdRun(flags, positional, deps, { forceExplain } = {}) {
   }
   const explain = Boolean(flags.explain) || forceExplain;
   const format = flags.format ?? 'md';
-  if (format !== 'md' && format !== 'json') throw new UsageError(`invalid --format: ${format} (use md|json)`);
+  if (format !== 'md' && format !== 'json' && format !== 'sarif') throw new UsageError(`invalid --format: ${format} (use md|json|sarif)`);
 
   const profile = loadProfile(flags);
 
@@ -286,6 +286,8 @@ async function cmdRun(flags, positional, deps, { forceExplain } = {}) {
 
   if (format === 'json') {
     deps.stdout(JSON.stringify(result.review.json, null, 2));
+  } else if (format === 'sarif') {
+    deps.stdout(JSON.stringify(renderSarif(result.review.json), null, 2));
   } else {
     if (explain) {
       deps.stdout(renderFunnel(result.funnel, result.suppressed));

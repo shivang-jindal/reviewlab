@@ -138,6 +138,74 @@ export function assembleReview(args) {
   return { markdown, json };
 }
 
+/**
+ * Render the review as SARIF 2.1.0 — machine-readable annotations for CI /
+ * code-scanning ingestion (GitHub, VS Code, the SARIF viewers). One result
+ * per emitted comment:
+ *   severity high|medium|low -> level error|warning|note
+ *   topic                    -> a tool rule (deduped, sorted)
+ *   file+line                -> physicalLocation artifactLocation/region
+ *   id / confidence / evidence / suggestion -> result properties
+ * Byte-stable for identical review json: rules sorted, result order is the
+ * one assembleReview guarantees (sortComments).
+ * @param {object} reviewJson the assembled review json (result.review.json)
+ * @returns {object} a SARIF 2.1.0 document
+ */
+export function renderSarif(reviewJson) {
+  const LEVEL = { high: 'error', medium: 'warning', low: 'note' };
+  const comments = reviewJson.comments ?? [];
+  const topics = [...new Set(comments.map((c) => c.topic))].sort();
+  const ruleIndex = new Map(topics.map((t, i) => [t, i]));
+
+  const results = comments.map((c) => {
+    const properties = {
+      severity: c.severity,
+      confidence: c.confidence,
+      evidence: c.evidence ?? [],
+    };
+    if (c.suggestion != null) properties.suggestion = c.suggestion;
+    return {
+      ruleId: c.topic,
+      ruleIndex: ruleIndex.get(c.topic),
+      level: LEVEL[c.severity] ?? 'note',
+      message: { text: c.concern },
+      locations: [{
+        physicalLocation: {
+          artifactLocation: { uri: toUri(c.file) },
+          region: { startLine: c.line },
+        },
+      }],
+      partialFingerprints: { 'reviewlab/commentId': c.id },
+      properties,
+    };
+  });
+
+  return {
+    $schema: 'https://json.schemastore.org/sarif-2.1.0.json',
+    version: '2.1.0',
+    runs: [{
+      tool: {
+        driver: {
+          name: 'reviewlab',
+          version: reviewJson.version,
+          rules: topics.map((t) => ({
+            id: t,
+            shortDescription: { text: t },
+          })),
+        },
+      },
+      columnKind: 'utf16CodeUnits',
+      results,
+    }],
+  };
+}
+
+/** Diff-side file path -> relative URI (forward slashes, percent-escaped).
+ * encodeURI encodes '%' once itself, so no pre-escaping is needed. */
+function toUri(file) {
+  return encodeURI(String(file).replace(/\\/g, '/'));
+}
+
 /** Render the funnel block printed by `run --explain` / `explain`. */
 export function renderFunnel(funnel, suppressed) {
   const lines = [];
