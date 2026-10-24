@@ -37,7 +37,7 @@ function sortComments(comments) {
  */
 export function assembleReview(args) {
   const {
-    kept, suppressed = [], funnel, inspectedTopics = [], generatedTopics = [],
+    kept, suppressed = [], funnel, hardCap = null, inspectedTopics = [], generatedTopics = [],
     profile, diffStats = {}, warnings = [], now, dryRun = true,
   } = args;
 
@@ -121,7 +121,10 @@ export function assembleReview(args) {
     profile: {
       subject,
       builtAt: profile?.corpus?.builtAt ?? null,
-      hardCap: funnel.emitted >= 0 ? (profile?.verbosity?.hardCap ?? null) : null,
+      // the EFFECTIVE cap the policy actually applied (--hard-cap override or
+      // profile default) — the old `funnel.emitted >= 0` ternary was always
+      // true (emitted is a count) and reported only the raw profile value
+      hardCap: hardCap ?? null,
       fallback: Boolean(profile?.fallback),
     },
     funnel: { ...funnel },
@@ -201,9 +204,13 @@ export function renderSarif(reviewJson) {
 }
 
 /** Diff-side file path -> relative URI (forward slashes, percent-escaped).
- * encodeURI encodes '%' once itself, so no pre-escaping is needed. */
+ * encodeURI encodes '%' once itself, so no pre-escaping is needed; it does
+ * NOT encode '#' or '?' — those are structural to URIs, so a file named
+ * `a#b.md` would be truncated at the '#' by SARIF consumers. */
 function toUri(file) {
-  return encodeURI(String(file).replace(/\\/g, '/'));
+  return encodeURI(String(file).replace(/\\/g, '/'))
+    .replace(/#/g, '%23')
+    .replace(/\?/g, '%3F');
 }
 
 /** Render the funnel block printed by `run --explain` / `explain`. */
@@ -221,7 +228,9 @@ export function renderFunnel(funnel, suppressed) {
     lines.push('  drops:');
     for (const s of suppressed) {
       lines.push(`    - ${s.id}`);
-      lines.push(`      reason: ${s.reason}${s.detail ? ` · ${s.detail}` : ''}`);
+      // sanitize like the JSON path does — detail carries PR-sourced text
+      // and this block is printed to a terminal
+      lines.push(`      reason: ${s.reason}${s.detail ? ` · ${sanitizeText(s.detail)}` : ''}`);
     }
   }
   return lines.join('\n');

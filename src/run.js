@@ -47,6 +47,7 @@ export function runPipeline(args) {
     kept: policy.kept,
     suppressed: policy.suppressed,
     funnel: policy.funnel,
+    hardCap: policy.hardCap, // effective cap (--hard-cap override or profile default)
     inspectedTopics,
     generatedTopics,
     profile,

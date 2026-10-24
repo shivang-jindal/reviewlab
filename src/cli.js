@@ -85,7 +85,11 @@ function parseArgs(argv) {
       }
       const key = a.slice(2);
       const next = argv[i + 1];
-      if (!BOOLEAN_FLAGS.has(key) && next !== undefined && !next.startsWith('-')) {
+      // `-1` / `-0.5` are VALUES, not flags — without the numeric lookahead,
+      // `--hard-cap -1` set the flag to true and left "-1" as a confusing
+      // positional argument
+      const nextIsValue = next !== undefined && (!next.startsWith('-') || /^-\d/.test(next));
+      if (!BOOLEAN_FLAGS.has(key) && nextIsValue) {
         flags[key] = next;
         i++;
       } else {
