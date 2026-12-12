@@ -1,5 +1,7 @@
 # reviewlab — the maintainer's clone
 
+[![ci](https://github.com/shivang-jindal/reviewlab/actions/workflows/ci.yml/badge.svg)](https://github.com/shivang-jindal/reviewlab/actions/workflows/ci.yml)
+
 > **AI first-pass code review that sounds like *you*.**
 > Trained on your own merged reviews, self-hosted, abstention-first, and it never
 > approves anything.
@@ -7,6 +9,21 @@
 **Archetype:** GitHub App + Action (self-hostable) · **Buzz:** 🔥🔥🔥 · **Difficulty:** Hard · **Moat:** per-repo style profiles
 
 ---
+
+## Install
+
+Requires Node.js >= 20. Zero dependencies — nothing to install besides this package.
+
+```bash snipci="skip reason=install"
+npm install -g reviewlab    # or: npx reviewlab --help (no install)
+reviewlab --help
+```
+
+## 60-second demo
+
+```bash snipci="skip reason=demo"
+node src/cli.js run --diff pr.diff --profile profile.json --explain
+```
 
 ## The problem
 

@@ -20,5 +20,11 @@
     "pull-request",
     "static-analysis",
     "self-hosted"
+  ],
+  "files": [
+    "src",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
   ]
 }
