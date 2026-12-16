@@ -12,6 +12,13 @@
  * (mentioned in >= 20% of reviews) but is NEVER the primary theme of any
  * comment is treated as background noise the maintainer never flags.
  *
+ * blindSpots approximation (v0): the grey zone between neverFlag and
+ * alwaysFlag. A theme the maintainer touches repeatedly but makes the point
+ * of a comment in < 25% of those reviews is under-attended, not dismissed:
+ * the owner sees it and moves on. neverFlag (0 flags) is a declared
+ * non-concern, alwaysFlag (>= 25%) is attention; blind spots are what falls
+ * between. Surfaced in every run summary so the bot deliberately covers them.
+ *
  * Corpus minimum: >= 10 reviews (v0; SPEC §3's 50 is the v1 bar). Below that
  * we return a conservative fallback profile (correctness-only, hardCap 1)
  * plus a warning.
@@ -200,6 +207,17 @@ export function buildProfile(corpus, opts = {}) {
   }
   neverFlag.sort((a, b) => (themeReviewsTouched.get(b.id) ?? 0) - (themeReviewsTouched.get(a.id) ?? 0) || cmpStr(a.id, b.id));
 
+  /* ---- blindSpots: touched repeatedly, rarely the point (grey zone) ---- */
+  const blindSpots = [];
+  for (const [th, touched] of themeReviewsTouched) {
+    const flagged = themeReviewsFlagged.get(th) ?? 0;
+    if (touched < MIN_TOUCH_FOR_ALWAYS) continue;
+    if (flagged === 0) continue; // neverFlag owns these
+    const ratio = flagged / touched;
+    if (ratio < ALWAYS_FLAG_RATIO) blindSpots.push({ id: th, touched, flagged, ratio });
+  }
+  blindSpots.sort((a, b) => b.touched - a.touched || cmpStr(a.id, b.id));
+
   /* ---- style stats ---- */
   const bodies = included.flatMap((r) => (r.comments ?? []).map((c) => String(c.body ?? '')));
   const n = Math.max(1, bodies.length);
@@ -247,7 +265,7 @@ export function buildProfile(corpus, opts = {}) {
     neverFlag,
     style,
     repoConventions: opts.repoConventions ?? corpus.repoConventions ?? [],
-    blindSpots: [], // v1
+    blindSpots: blindSpots.map((b) => b.id),
     weights: {}, // v1: profile-level feedback (v0 keeps weights in overlay)
     fallback: false,
     warnings,

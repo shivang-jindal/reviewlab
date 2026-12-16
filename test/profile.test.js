@@ -23,6 +23,7 @@ test('profile build: golden stats from the 12-review fixture corpus', () => {
   assert.equal(p.version, 1);
   assert.equal(p.subject.id, '@maintainer');
   assert.equal(p.fallback, false);
+  assert.deepEqual(p.blindSpots, []); // every touched theme is dismissed or attended
   assert.deepEqual(p.corpus, {
     reviews: 12,
     prs: 10,
@@ -95,11 +96,38 @@ test('small corpus: conservative fallback profile + warning', () => {
   assert.equal(p.fallback, true);
   assert.deepEqual(p.verbosity, { commentsPerPrMedian: 0, p90: 1, hardCap: 1 });
   assert.deepEqual(p.focusOrder, ['correctness']);
+  assert.deepEqual(p.blindSpots, []);
   assert.deepEqual(p.style.suggestsConcreteCode, false);
   assert.ok(
     p.warnings.some((w) => /corpus too small \(9 < 10 reviews\)/.test(w)),
     `expected corpus-size warning, got: ${JSON.stringify(p.warnings)}`,
   );
+});
+
+test('blind spots: touched repeatedly, rarely the point (disjoint from always/never)', () => {
+  // 10 merged human reviews:
+  //  5x "error ... cache"  -> error-handling primary, performance touched
+  //  1x "performance ..."  -> performance primary (1/6 = 0.17 < 0.25)
+  //  4x "error ... log"    -> error-handling primary, logging touched (0 flags)
+  const reviews = [];
+  for (let i = 1; i <= 10; i++) {
+    const body = i <= 5
+      ? 'the error path around the cache is odd'
+      : i === 6
+        ? 'performance: this is slow'
+        : 'the error is fine but the log output is noisy';
+    reviews.push({
+      id: i, pr: 100 + i, user: '@maintainer', userType: 'Human', merged: true,
+      comments: [{ id: i * 10, path: 'src/a.ts', line: i, body }],
+    });
+  }
+  const p = buildProfile({ reviews }, { now: FIXED });
+
+  assert.deepEqual(p.blindSpots, ['performance']);
+  assert.ok(!p.neverFlag.some((e) => e.id === 'performance'), 'a blind spot is not dismissed');
+  assert.ok(!p.alwaysFlag.some((e) => e.id === 'performance'), 'a blind spot is not attended');
+  assert.ok(p.neverFlag.some((e) => e.id === 'logging'), 'zero-flag themes stay neverFlag');
+  assert.ok(p.alwaysFlag.some((e) => e.id === 'error-handling'));
 });
 
 test('profile build --github real mode maps REST pages via injected fetch', async () => {

@@ -257,6 +257,7 @@ async function cmdProfileBuild(flags, deps) {
   deps.stdout(`  ├─ focus order: ${profile.focusOrder.join(' → ') || '(none)'}`);
   deps.stdout(`  ├─ always flags: ${profile.alwaysFlag.map((e) => `${e.id} (${e.weight})`).join(', ') || '(none)'}`);
   deps.stdout(`  ├─ never flags: ${profile.neverFlag.map((e) => e.id).join(', ') || '(none)'}`);
+  deps.stdout(`  ├─ blind spots: ${profile.blindSpots.join(', ') || '(none detected)'}`);
   deps.stdout(`  ├─ style: ${s.tone}, questions ${Math.round(s.questionRatio * 100)}%, emoji ${s.emoji ? 'yes' : 'no'}, code suggestions ${Math.round(s.suggestionRate * 100)}%`);
   deps.stdout(`  └─ wrote ${out}`);
   for (const w of profile.warnings ?? []) deps.stderr(`warning: ${w}`);

@@ -63,6 +63,7 @@ export function assembleReview(args) {
     .map((topic) => ({ topic, note: 'inspected, no findings' }));
 
   const subject = profile?.subject?.id ?? '@unknown';
+  const blindSpots = [...new Set((profile?.blindSpots ?? []).map(String))].sort(cmpStr);
   const generatedAt = isoFrom(now);
 
   const lines = [];
@@ -80,6 +81,14 @@ export function assembleReview(args) {
     lines.push(
       `scope: ${diffStats.files} file${diffStats.files === 1 ? '' : 's'} changed, ` +
       `${diffStats.addedLines ?? 0} added / ${diffStats.removedLines ?? 0} removed lines`,
+    );
+  }
+  if (blindSpots.length > 0) {
+    // SPEC §2: a profile knows its owner's blind spots, so every run says
+    // which ones it is deliberately covering.
+    lines.push(
+      `blind spots: ${blindSpots.map((b) => `\`${sanitizeText(b)}\``).join(', ')} ` +
+      '— rarely the point of your comments; kept in scope on purpose',
     );
   }
   lines.push('');
@@ -128,6 +137,7 @@ export function assembleReview(args) {
       fallback: Boolean(profile?.fallback),
     },
     funnel: { ...funnel },
+    blindSpots: blindSpots.map((b) => sanitizeText(b)),
     suppressed: suppressed.map((s) => ({
       id: s.id,
       reason: s.reason,
