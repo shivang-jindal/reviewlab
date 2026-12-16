@@ -15,6 +15,9 @@
  *   8. hard-cap                  keep the top config.hardCap by
  *                                score = severity x confidence x styleWeight
  *                                (styleWeight = 1 + alwaysFlagWeight + overlayWeight)
+ *                                Effective cap: --hard-cap if given, else
+ *                                profile hardCap + overlay capDelta clamped to
+ *                                [1, p90] (`/rl more` / `/rl less`).
  *
  * v1 rules intentionally NOT implemented in v0 (documented in README):
  * "alwaysFlag absent AND severity < high" drop, blindSpot generic-downweight,
@@ -75,7 +78,21 @@ export function applyPolicy(candidates, ctx = {}) {
   const profile = ctx.profile ?? null;
   const overlay = ctx.overlay ?? null;
   const cfg = { ...DEFAULT_POLICY, ...(ctx.config ?? {}) };
-  if (cfg.hardCap == null) cfg.hardCap = profile?.verbosity?.hardCap ?? Infinity;
+  let capInfo;
+  if (cfg.hardCap == null) {
+    // `--hard-cap` (already in cfg) is an explicit per-run override and wins
+    // over the overlay. Otherwise /rl more|less adjusts the profile cap.
+    const base = profile?.verbosity?.hardCap ?? Infinity;
+    const p90 = profile?.verbosity?.p90;
+    const ceiling = Number.isFinite(p90) ? Math.max(1, p90) : Infinity;
+    const delta = Number.isFinite(overlay?.capDelta) ? overlay.capDelta : 0;
+    const raw = base + delta;
+    const effective = Number.isFinite(raw) ? clamp(raw, 1, ceiling) : raw;
+    cfg.hardCap = effective;
+    capInfo = { base, delta, ceiling, effective, clamped: delta !== 0 && effective !== raw, overridden: false };
+  } else {
+    capInfo = { base: cfg.hardCap, delta: 0, ceiling: null, effective: cfg.hardCap, clamped: false, overridden: true };
+  }
 
   let kept = [];
   const suppressed = [];
@@ -166,7 +183,7 @@ export function applyPolicy(candidates, ctx = {}) {
     emitted: kept.length,
     reasons: { ...reasons },
   };
-  return { kept, suppressed, reasons, funnel, hardCap: cfg.hardCap };
+  return { kept, suppressed, reasons, funnel, hardCap: cfg.hardCap, capInfo };
 }
 
 /** Score exposed for tests/debugging. */

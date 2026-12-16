@@ -14,7 +14,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { main } from '../src/cli.js';
-import { emptyOverlay, OverlayError, readOverlay, validateOverlay } from '../src/feedback.js';
+import { adjustCap, emptyOverlay, OverlayError, readOverlay, validateOverlay } from '../src/feedback.js';
 
 const FIXTURES = join(dirname(fileURLToPath(import.meta.url)), 'fixtures');
 const PROFILE = join(FIXTURES, 'profile.json');
@@ -148,6 +148,7 @@ test('validateOverlay: rejects shapes the pipeline would crash on', () => {
     [{ weights: [] }, /weights must be an object/],
     [{ weights: { logging: 'high' } }, /weights\.logging must be a finite number/],
     [{ capDelta: 'more' }, /capDelta must be a number/],
+    [{ capDelta: 1.5 }, /capDelta must be an integer/],
   ];
   for (const [value, re] of cases) {
     assert.throws(
@@ -199,4 +200,71 @@ test('cli: feedback updates a valid overlay and rejects extra positionals', asyn
   assert.equal(overlay.weights.logging, 0.15);
   assert.equal(overlay.comments.length, 1);
   assert.equal(overlay.comments[0].verdict, 'up');
+});
+
+/* --------------------------------------------------------------- /rl cap */
+
+test('adjustCap: more/less/reset move the stored delta; invalid direction throws', () => {
+  const ov = emptyOverlay();
+  assert.deepEqual(adjustCap(ov, 'more'), { direction: 'more', capDelta: 1 });
+  assert.deepEqual(adjustCap(ov, 'more'), { direction: 'more', capDelta: 2 });
+  assert.deepEqual(adjustCap(ov, 'less'), { direction: 'less', capDelta: 1 });
+  assert.deepEqual(adjustCap(ov, 'reset'), { direction: 'reset', capDelta: 0 });
+  assert.throws(() => adjustCap(ov, 'sideways'), /invalid cap direction/);
+});
+
+test('cli: cap more/less/reset persists capDelta in the overlay', async (t) => {
+  const dir = workdir(t);
+  const p = join(dir, 'overlay.json');
+
+  const more = await run(['cap', 'more', '--overlay', p]);
+  assert.equal(more.code, 0, more.stderr);
+  assert.match(more.stdout, /hard-cap delta: \+1 \(more\)/);
+  assert.equal(JSON.parse(readFileSync(p, 'utf8')).capDelta, 1);
+
+  await run(['cap', 'more', '--overlay', p]);
+  const less = await run(['cap', 'less', '--overlay', p]);
+  assert.match(less.stdout, /hard-cap delta: \+1 \(less\)/); // 2 - 1
+  assert.equal(JSON.parse(readFileSync(p, 'utf8')).capDelta, 1);
+
+  const reset = await run(['cap', 'reset', '--overlay', p]);
+  assert.match(reset.stdout, /hard-cap delta: 0 \(reset\)/);
+  assert.equal(JSON.parse(readFileSync(p, 'utf8')).capDelta, 0);
+});
+
+test('cli: cap rejects a missing/invalid direction and extra positionals', async (t) => {
+  const dir = workdir(t);
+  const p = join(dir, 'overlay.json');
+  const missing = await run(['cap', '--overlay', p]);
+  assert.equal(missing.code, 2);
+  assert.match(missing.stderr, /cap needs a direction/);
+
+  const invalid = await run(['cap', 'sideways', '--overlay', p]);
+  assert.equal(invalid.code, 2);
+  assert.match(invalid.stderr, /invalid cap direction: sideways/);
+
+  const extra = await run(['cap', 'more', 'junk', '--overlay', p]);
+  assert.equal(extra.code, 2);
+  assert.match(extra.stderr, /unexpected extra argument: junk/);
+});
+
+test('cli: run applies capDelta (floor 1 / ceiling p90) and --hard-cap still wins', async (t) => {
+  const dir = workdir(t);
+  const p = join(dir, 'overlay.json');
+
+  writeFileSync(p, JSON.stringify({ capDelta: -1 }));
+  const less = JSON.parse((await run(runArgs('--overlay', p, '--format', 'json'))).stdout);
+  assert.equal(less.profile.hardCap, 2); // 3 - 1
+  assert.equal(less.comments.length, 2);
+
+  writeFileSync(p, JSON.stringify({ capDelta: 1 }));
+  const more = JSON.parse((await run(runArgs('--overlay', p, '--format', 'json'))).stdout);
+  assert.equal(more.profile.hardCap, 3); // p90 ceiling
+  assert.ok(
+    more.warnings.some((w) => /hard-cap delta \+1 clamped to 3/.test(w)),
+    `expected clamp warning, got ${JSON.stringify(more.warnings)}`,
+  );
+
+  const override = JSON.parse((await run(runArgs('--overlay', p, '--hard-cap', '1', '--format', 'json'))).stdout);
+  assert.equal(override.profile.hardCap, 1);
 });

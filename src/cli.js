@@ -7,6 +7,7 @@
  *   run / explain   diff -> candidates -> policy funnel -> draft review
  *   feedback        👍/👎/nit verdicts -> .reviewlab/overlay.json
  *   note            repo convention text -> overlay
+ *   cap             /rl more|less -> hard-cap delta in the overlay
  *
  * Exit codes: 0 ok · 1 policy-blocked / nothing-to-post (or fetch failed)
  *             2 usage error.
@@ -24,7 +25,7 @@ import { runPipeline } from './run.js';
 import { renderFunnel, renderSarif } from './emit.js';
 import {
   DEFAULT_OVERLAY_PATH, readOverlay, writeOverlay, recordVerdict, addNote,
-  parseCommentId, OverlayError,
+  adjustCap, parseCommentId, OverlayError, CAP_DIRECTIONS,
 } from './feedback.js';
 
 export const VERSION = '0.1.0';
@@ -39,6 +40,7 @@ usage:
   reviewlab explain <same flags as run>       run and print the policy funnel
   reviewlab feedback <comment-id> --up|--down|--nit [--overlay <file>]
   reviewlab note "<convention text>" [--overlay <file>]
+  reviewlab cap more|less|reset [--overlay <file>]
   reviewlab --help | --version
 
 run options:
@@ -55,6 +57,11 @@ run options:
   --skip <substr>        extra skip-list pattern (repeatable, comma-separated)
   --dry-run              default in v0; posts are deferred, flag is a no-op
   --post                 rejected in v0 (posting not implemented)
+
+cap:
+  more|less              adjust the hard cap by ±1 (floor 1, ceiling p90)
+  reset                  drop the delta (back to the profile's hard cap)
+  --hard-cap on run wins over the stored delta
 
 exit codes:
   0  success (review emitted / command completed)
@@ -374,6 +381,26 @@ async function cmdNote(flags, positional, deps) {
   return 0;
 }
 
+async function cmdCap(flags, positional, deps) {
+  checkFlags(flags, new Set(['overlay']));
+  const direction = positional[0];
+  if (!direction) throw new UsageError('cap needs a direction: more | less | reset');
+  if (positional.length > 1) throw new UsageError(`unexpected extra argument: ${positional[1]}`);
+  if (!CAP_DIRECTIONS.includes(direction)) {
+    throw new UsageError(`invalid cap direction: ${direction} (use ${CAP_DIRECTIONS.join('|')})`);
+  }
+  const overlayPath = flags.overlay ?? DEFAULT_OVERLAY_PATH;
+  const overlay = readOverlay(overlayPath);
+  const res = adjustCap(overlay, direction);
+  writeOverlay(overlayPath, overlay);
+  const sign = res.capDelta > 0 ? '+' : '';
+  deps.stdout(
+    `hard-cap delta: ${sign}${res.capDelta} (${direction}) · ` +
+    `applied at run time against the profile cap (floor 1, ceiling p90) · overlay: ${overlayPath}`,
+  );
+  return 0;
+}
+
 /* ------------------------------------------------------------------ */
 
 export async function main(argv, deps = {}) {
@@ -416,6 +443,9 @@ export async function main(argv, deps = {}) {
     }
     if (cmd === 'note') {
       return await cmdNote(flags, positional.slice(1), d);
+    }
+    if (cmd === 'cap') {
+      return await cmdCap(flags, positional.slice(1), d);
     }
     if (cmd === undefined) {
       out(HELP);

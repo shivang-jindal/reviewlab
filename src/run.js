@@ -39,6 +39,11 @@ export function runPipeline(args) {
   });
 
   const warnings = [...(profile?.warnings ?? [])];
+  if (policy.capInfo?.clamped) {
+    const { delta, effective, ceiling } = policy.capInfo;
+    const ceil = Number.isFinite(ceiling) ? `, ceiling p90 ${ceiling}` : '';
+    warnings.push(`hard-cap delta ${delta > 0 ? '+' : ''}${delta} clamped to ${effective} (floor 1${ceil})`);
+  }
   if (overlay && overlay.notes && overlay.notes.length > 0) {
     warnings.push(`${overlay.notes.length} overlay note(s) available (v1 applies them at generation)`);
   }
@@ -67,6 +72,7 @@ export function runPipeline(args) {
     reasons: policy.reasons,
     funnel: policy.funnel,
     hardCap: policy.hardCap,
+    capInfo: policy.capInfo,
     review,
   };
 }

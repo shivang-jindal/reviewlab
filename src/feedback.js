@@ -5,6 +5,7 @@
  * versioned, portable. v0 commands:
  *   reviewlab feedback <comment-id> --up|--down|--nit
  *   reviewlab note "<convention text>"
+ *   reviewlab cap more|less|reset
  *
  * Comment ids are self-describing (`rl:<generator>:<topic>:<file>:<line>`),
  * so a verdict maps to a topic without extra state.
@@ -13,7 +14,9 @@
  * down -0.15 (floor -1), nit -0.5 (floor -1). A topic at weight <= -1 is
  * dropped by the policy filter immediately; after 3 nits a topic is also
  * appended to the neverFlag overlay (SPEC §7 `/rl nit` semantics).
- * `/rl more` / `/rl less` (hard-cap delta) are documented for v1.
+ * `/rl more` / `/rl less` map to `reviewlab cap more|less`: they adjust the
+ * stored capDelta by ±1, which the policy filter applies to the effective
+ * hard cap (floor 1, ceiling p90) unless --hard-cap overrides it.
  */
 
 import fs from 'node:fs';
@@ -95,8 +98,11 @@ export function validateOverlay(parsed, overlayPath = DEFAULT_OVERLAY_PATH) {
       if (!Number.isFinite(w)) bad(`weights.${topic} must be a finite number`);
     }
   }
-  if (parsed.capDelta !== undefined && !Number.isFinite(parsed.capDelta)) {
-    bad('capDelta must be a number');
+  if (parsed.capDelta !== undefined) {
+    if (!Number.isFinite(parsed.capDelta)) bad('capDelta must be a number');
+    if (!Number.isInteger(parsed.capDelta)) {
+      bad(`capDelta must be an integer (got ${JSON.stringify(parsed.capDelta)})`);
+    }
   }
   return parsed;
 }
@@ -182,6 +188,24 @@ export function recordVerdict(overlay, commentId, verdict, opts = {}) {
     neverFlagged: overlay.neverFlag.some((e) =>
       (typeof e === 'string' ? e : e.topic) === parsed.topic),
   };
+}
+
+export const CAP_DIRECTIONS = ['more', 'less', 'reset'];
+
+/**
+ * Adjust the stored hard-cap delta (`/rl more` / `/rl less`).
+ * The delta is applied at run time against the profile's hardCap, clamped to
+ * [1, p90] by the policy filter (which has the profile; this store does not).
+ * @returns {{ direction: string, capDelta: number }}
+ */
+export function adjustCap(overlay, direction) {
+  if (!CAP_DIRECTIONS.includes(direction)) {
+    throw new Error(`invalid cap direction: ${direction} (expected more|less|reset)`);
+  }
+  const cur = Number.isFinite(overlay.capDelta) ? overlay.capDelta : 0;
+  const next = direction === 'reset' ? 0 : direction === 'more' ? cur + 1 : cur - 1;
+  overlay.capDelta = next;
+  return { direction, capDelta: next };
 }
 
 /** Append a repo convention note (`/rl note <text>` semantics). */

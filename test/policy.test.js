@@ -202,6 +202,24 @@ test('extra skip-list patterns are honored', () => {
   assert.equal(res.suppressed[0].reason, 'skipped-path');
 });
 
+test('overlay capDelta adjusts the effective cap: floor 1, ceiling p90, explicit cap wins', () => {
+  const base = { ...profile(), verbosity: { commentsPerPrMedian: 2, p90: 5, hardCap: 2 } };
+  const cap = (overlay, config) => applyPolicy([], { profile: base, overlay, config }).hardCap;
+
+  assert.equal(cap(null), 2); // no delta: profile hardCap as-is
+  assert.equal(cap({ capDelta: 1 }), 3); // /rl more
+  assert.equal(cap({ capDelta: -1 }), 1); // /rl less
+  assert.equal(cap({ capDelta: -9 }), 1); // floor
+  assert.equal(cap({ capDelta: 9 }), 5); // ceiling p90
+  assert.equal(cap({ capDelta: 9 }, { hardCap: 4 }), 4); // --hard-cap override wins
+
+  const clamped = applyPolicy([], { profile: base, overlay: { capDelta: 9 } });
+  assert.equal(clamped.capInfo.clamped, true);
+  assert.equal(clamped.capInfo.ceiling, 5);
+  const plain = applyPolicy([], { profile: base });
+  assert.equal(plain.capInfo.clamped, false);
+});
+
 test('policy is pure: inputs untouched, output deterministic', () => {
   const diffIndex = parseDiff(DIFF);
   const input = goldenSet();
