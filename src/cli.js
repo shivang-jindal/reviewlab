@@ -8,9 +8,10 @@
  *   feedback        👍/👎/nit verdicts -> .reviewlab/overlay.json
  *   note            repo convention text -> overlay
  *   cap             /rl more|less -> hard-cap delta in the overlay
+ *   audit           replay the pipeline over historical PRs, score vs humans
  *
- * Exit codes: 0 ok · 1 policy-blocked / nothing-to-post (or fetch failed)
- *             2 usage error.
+ * Exit codes: 0 ok · 1 policy-blocked / nothing-to-post (or fetch failed,
+ * or audit gate failed) · 2 usage error.
  *
  * fetch and the clock are injected (deps); tests never touch the network.
  * v0 is dry-run only: posting is deferred and documented as such.
@@ -23,6 +24,7 @@ import { buildProfile, MIN_CORPUS_REVIEWS } from './profile.js';
 import { fetchReviewsCorpus, fetchPrDiff, GitHubError } from './github.js';
 import { runPipeline } from './run.js';
 import { renderFunnel, renderSarif } from './emit.js';
+import { runAudit, renderAudit, AuditError } from './audit.js';
 import {
   DEFAULT_OVERLAY_PATH, readOverlay, writeOverlay, recordVerdict, addNote,
   adjustCap, parseCommentId, OverlayError, CAP_DIRECTIONS,
@@ -41,6 +43,9 @@ usage:
   reviewlab feedback <comment-id> --up|--down|--nit [--overlay <file>]
   reviewlab note "<convention text>" [--overlay <file>]
   reviewlab cap more|less|reset [--overlay <file>]
+  reviewlab audit --corpus <file> --profile <file> [--format md|json]
+                  [--min-precision <n>] [--min-recall <n>] [--adjacency <n>]
+                  [--overlay <file>]
   reviewlab --help | --version
 
 run options:
@@ -63,9 +68,16 @@ cap:
   reset                  drop the delta (back to the profile's hard cap)
   --hard-cap on run wins over the stored delta
 
+audit:
+  --corpus <file>        historical PRs: { repo?, prs: [{ id?, diff, comments }] }
+  --min-precision <n>    gate: aggregate precision must be >= n (0..1)
+  --min-recall <n>       gate: aggregate recall must be >= n (0..1)
+  --adjacency <n>        max line distance for a match (default 3)
+
 exit codes:
-  0  success (review emitted / command completed)
-  1  policy blocked: nothing to post (or upstream fetch failed)
+  0  success (review emitted / command completed / audit gates passed)
+  1  policy blocked: nothing to post (or upstream fetch failed, or an audit
+     gate failed)
   2  usage error
 
 v0: dry-run only — nothing is ever posted. Candidates come from deterministic
@@ -402,6 +414,49 @@ async function cmdCap(flags, positional, deps) {
   return 0;
 }
 
+/** 0..1 fraction flag with a clear usage error. */
+function parseFraction(raw, name) {
+  if (raw === undefined) return undefined;
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n < 0 || n > 1) {
+    throw new UsageError(`invalid --${name}: ${raw} (expected a number in 0..1)`);
+  }
+  return n;
+}
+
+async function cmdAudit(flags, deps) {
+  checkFlags(flags, new Set([
+    'corpus', 'profile', 'overlay', 'format', 'min-precision', 'min-recall', 'adjacency',
+  ]));
+  if (!flags.corpus) throw new UsageError('audit needs --corpus <file>');
+  const format = flags.format ?? 'md';
+  if (format !== 'md' && format !== 'json') throw new UsageError(`invalid --format: ${format} (use md|json)`);
+
+  let adjacency;
+  if (flags.adjacency !== undefined) {
+    adjacency = Number(flags.adjacency);
+    if (!Number.isInteger(adjacency) || adjacency < 0) {
+      throw new UsageError(`invalid --adjacency: ${flags.adjacency} (expected a non-negative integer)`);
+    }
+  }
+
+  const corpus = parseJsonOrThrow(readFileOrThrow(flags.corpus, 'audit corpus'), 'audit corpus');
+  const profile = loadProfile(flags);
+  const overlay = loadOverlay(flags);
+  const report = runAudit({
+    corpus,
+    profile,
+    overlay,
+    now: deps.now,
+    adjacency,
+    minPrecision: parseFraction(flags['min-precision'], 'min-precision'),
+    minRecall: parseFraction(flags['min-recall'], 'min-recall'),
+  });
+
+  deps.stdout(format === 'json' ? JSON.stringify(report, null, 2) : renderAudit(report));
+  return report.pass ? 0 : 1;
+}
+
 /* ------------------------------------------------------------------ */
 
 export async function main(argv, deps = {}) {
@@ -448,6 +503,9 @@ export async function main(argv, deps = {}) {
     if (cmd === 'cap') {
       return await cmdCap(flags, positional.slice(1), d);
     }
+    if (cmd === 'audit') {
+      return await cmdAudit(flags, d);
+    }
     if (cmd === undefined) {
       out(HELP);
       return 0;
@@ -459,7 +517,7 @@ export async function main(argv, deps = {}) {
       err('run with --help for usage');
       return 2;
     }
-    if (e instanceof OverlayError) {
+    if (e instanceof OverlayError || e instanceof AuditError) {
       // User-owned file, user-fixable: a clean message, not a stack trace.
       err(`error: ${e.message}`);
       return 2;
