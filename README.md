@@ -1,4 +1,4 @@
-# reviewlab — the maintainer's clone
+﻿# reviewlab â€” the maintainer's clone
 
 [![ci](https://github.com/shivang-jindal/reviewlab/actions/workflows/ci.yml/badge.svg)](https://github.com/shivang-jindal/reviewlab/actions/workflows/ci.yml)
 
@@ -6,16 +6,16 @@
 > Trained on your own merged reviews, self-hosted, abstention-first, and it never
 > approves anything.
 
-**Archetype:** GitHub App + Action (self-hostable) · **Buzz:** 🔥🔥🔥 · **Difficulty:** Hard · **Moat:** per-repo style profiles
+**Archetype:** GitHub App + Action (self-hostable) Â· **Buzz:** ðŸ”¥ðŸ”¥ðŸ”¥ Â· **Difficulty:** Hard Â· **Moat:** per-repo style profiles
 
 ---
 
 ## Install
 
-Requires Node.js >= 20. Zero dependencies — nothing to install besides this package.
+Requires Node.js >= 20. Zero dependencies â€” nothing to install besides this package.
 
 ```bash snipci="skip reason=install"
-npm install -g reviewlab    # or: npx reviewlab --help (no install)
+npm install -g reviewlab    # or: npx @nexhigh/reviewlab --help (no install)
 reviewlab --help
 ```
 
@@ -31,7 +31,7 @@ Review latency is *the* bottleneck of open source. It's why PRs rot, why
 contributors churn, why maintainers burn out. Every serious project has a
 mountain of 2-week-old PRs and a nagging guilt about it.
 
-The obvious answer — "use an AI reviewer!" — is already failing in a specific,
+The obvious answer â€” "use an AI reviewer!" â€” is already failing in a specific,
 documentable way:
 
 - **Generic voice.** The same bland comments ("consider extracting this into a
@@ -52,27 +52,27 @@ Nobody has built the thing maintainers actually want: **a reviewer that reviews
 
 ```bash
 $ reviewlab profile build
-  ├─ learning from 412 merged reviews by @maintainer
-  ├─ style extracted:
-  │    verbosity: low (2.1 comments/PR, p90 = 5)
-  │    focus order: correctness → API design → tests → naming → perf
-  │    never flags: logging, comment style, import order
-  │    always flags: unhandled promise rejections, missing error paths
-  │    phrasing: terse, no emoji, suggests concrete alternative code
-  │    asks questions > makes demands ("what happens if X is null?")
-  └─ 14 repo-specific conventions detected (from .ctx + review history)
+  â”œâ”€ learning from 412 merged reviews by @maintainer
+  â”œâ”€ style extracted:
+  â”‚    verbosity: low (2.1 comments/PR, p90 = 5)
+  â”‚    focus order: correctness â†’ API design â†’ tests â†’ naming â†’ perf
+  â”‚    never flags: logging, comment style, import order
+  â”‚    always flags: unhandled promise rejections, missing error paths
+  â”‚    phrasing: terse, no emoji, suggests concrete alternative code
+  â”‚    asks questions > makes demands ("what happens if X is null?")
+  â””â”€ 14 repo-specific conventions detected (from .ctx + review history)
 
 $ reviewlab run --pr 4821
-  draft review posted · 2 comments · confidence 0.91
+  draft review posted Â· 2 comments Â· confidence 0.91
   (14 potential comments suppressed by style policy)
 ```
 
 **Rules of engagement it never breaks:**
 - Posts as a **draft review**, never as approval. Humans approve.
-- Every comment **cites** a repo convention, test, or code path — no vibes.
+- Every comment **cites** a repo convention, test, or code path â€” no vibes.
 - **Abstains by default.** If it isn't confident, it says nothing. Silence is
   the feature.
-- Shows what it *didn't* flag ("checked: error handling, perf, tests — clean").
+- Shows what it *didn't* flag ("checked: error handling, perf, tests â€” clean").
 - **Zero code leaves your infra.** Self-hosted, or an Action running in *your*
   Actions environment.
 
@@ -94,7 +94,7 @@ $ reviewlab run --pr 4821
 ## Who wants it
 
 - Maintainers of anything with a PR backlog > 20.
-- Mid-size companies (50–500 engineers) whose internal review culture is
+- Mid-size companies (50â€“500 engineers) whose internal review culture is
   undocumented but real.
 - Foundations running mentorship programs (GSoC, Outreachy) where early,
   kind, high-signal feedback matters most.
@@ -103,7 +103,7 @@ $ reviewlab run --pr 4821
 
 **v0 (weekend):** GitHub Action that reads the last 200 merged reviews in the
 repo, builds a style summary (counts, focus areas, phrasing), and posts **one**
-draft comment on new PRs with 1–3 suggestions + citations. Feedback = 👍/👎 on
+draft comment on new PRs with 1â€“3 suggestions + citations. Feedback = ðŸ‘/ðŸ‘Ž on
 each comment, stored.
 
 **v1:**
@@ -112,7 +112,7 @@ each comment, stored.
   generated-file detection, dedupe against existing human comments
 - citation requirement enforced at generation time (comment must reference a
   file path + convention/test, or it's dropped)
-- feedback loop: 👍/👎 adjusts profile weights; explicit `/rl nit`, `/rl note <text>`, and `/rl more|less` commands in PR comments let maintainers teach it live (`/rl more|less` maps to `reviewlab cap more|less`)
+- feedback loop: ðŸ‘/ðŸ‘Ž adjusts profile weights; explicit `/rl nit`, `/rl note <text>`, and `/rl more|less` commands in PR comments let maintainers teach it live (`/rl more|less` maps to `reviewlab cap more|less`)
 - self-hosted docker image, or fully in-Actions
 
 **v2:**
@@ -120,34 +120,34 @@ each comment, stored.
 - `reviewlab audit` dashboard: precision, recall, style-match score published per repo (the harness itself ships in v0)
 - org-wide policy + dashboard
 - optional model routing (local model for diff analysis, your own API key for
-  the LLM step — never ours)
+  the LLM step â€” never ours)
 - conflict-risk detection ("this touches the same function as PR #4790")
 
 ## Architecture
 
 ```
-┌────────────── profile store ──────────────┐
-│ reviews corpus → extractor → style profile│
-│ + .ctx conventions (ctxc) + CODEOWNERS    │
-└──────────────────┬─────────────────────────┘
-                   ▼
-┌────────────── run pipeline ───────────────┐
-│ 1 ingest PR diff + full file context      │
-│ 2 static layer: types, lint, tests,       │
-│    semantic diff (hunks → changed units)  │
-│ 3 candidate generation (LLM, per-hunk,    │
-│    diff is UNTRUSTED DATA — prompt-       │
-│    injection hardened)                    │
-│ 4 policy filter: severity × style ×       │
-│    dedupe × confidence × skip-list        │
-│ 5 citation check: must reference a        │
-│    concrete path/convention/test          │
-│ 6 emit draft review + "checked/clean"     │
-│    summary                                │
-└──────────────────┬─────────────────────────┘
-                   ▼
-        feedback: 👍/👎 · /rl nit · /rl note
-                   └──────► profile store (weights update)
+â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ profile store â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
+â”‚ reviews corpus â†’ extractor â†’ style profileâ”‚
+â”‚ + .ctx conventions (ctxc) + CODEOWNERS    â”‚
+â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¬â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜
+                   â–¼
+â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ run pipeline â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
+â”‚ 1 ingest PR diff + full file context      â”‚
+â”‚ 2 static layer: types, lint, tests,       â”‚
+â”‚    semantic diff (hunks â†’ changed units)  â”‚
+â”‚ 3 candidate generation (LLM, per-hunk,    â”‚
+â”‚    diff is UNTRUSTED DATA â€” prompt-       â”‚
+â”‚    injection hardened)                    â”‚
+â”‚ 4 policy filter: severity Ã— style Ã—       â”‚
+â”‚    dedupe Ã— confidence Ã— skip-list        â”‚
+â”‚ 5 citation check: must reference a        â”‚
+â”‚    concrete path/convention/test          â”‚
+â”‚ 6 emit draft review + "checked/clean"     â”‚
+â”‚    summary                                â”‚
+â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¬â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜
+                   â–¼
+        feedback: ðŸ‘/ðŸ‘Ž Â· /rl nit Â· /rl note
+                   â””â”€â”€â”€â”€â”€â”€â–º profile store (weights update)
 ```
 
 Two details decide whether this is loved or deleted:
@@ -163,14 +163,14 @@ Two details decide whether this is loved or deleted:
 ## Growth loop
 
 1. **A maintainer's draft review gets one genuinely good catch.** That's the
-   whole retention story — one "wow, it caught the exact thing I always catch"
+   whole retention story â€” one "wow, it caught the exact thing I always catch"
    moment.
 2. **Style comparison is viral content.** "We trained two reviewers on two
-   maintainers — here's how differently they reviewed the same PR" is a perfect
+   maintainers â€” here's how differently they reviewed the same PR" is a perfect
    Show HN / blog post.
-3. **Public style profiles.** Opt-in, shareable: "how I review" — a new kind of
+3. **Public style profiles.** Opt-in, shareable: "how I review" â€” a new kind of
    open-source artifact people will post proudly.
-4. **Foundation partnerships.** GSoC orgs, CNCF SIGs — mentorship programs
+4. **Foundation partnerships.** GSoC orgs, CNCF SIGs â€” mentorship programs
    where review latency directly determines program outcomes.
 
 ## Competitors & wedge
@@ -180,7 +180,7 @@ Two details decide whether this is loved or deleted:
 | CodeRabbit / Graphite Diamond / Copilot review | SaaS, closed, generic voice, comment volume |
 | Cursor BugBot | Editor-ecosystem, still generic |
 | ESLint/Semgrep bots | Rule-based only, no taste, no context |
-| Human mentorship | Precious and scarce — you complement, not replace |
+| Human mentorship | Precious and scarce â€” you complement, not replace |
 
 **Wedge:** personalization + self-hosting + abstention + citation enforcement.
 
@@ -193,7 +193,7 @@ Two details decide whether this is loved or deleted:
    (profile + diff + "cite a path or stay silent"), emits a single markdown
    comment.
 3. **Day 2 AM:** policy filter: max 3 comments, min confidence, drop anything
-   without a citation, drop generated files. Add 👍/👎 reaction handling.
+   without a citation, drop generated files. Add ðŸ‘/ðŸ‘Ž reaction handling.
 4. **Day 2 PM:** run on 5 real PRs across different repos, show the drafts to
    those repos' maintainers, ask one question: "would you keep this on?" Publish
    the answers, verbatim.
@@ -277,7 +277,7 @@ product; model-backed generation plugs in on top (v1).
   arguments
 - **Machine formats**: `--format json` (the full review json) and
   `--format sarif` (SARIF 2.1.0: severity -> error/warning/note levels,
-  topic rules, file+line locations, comment id as fingerprint — drops into
+  topic rules, file+line locations, comment id as fingerprint â€” drops into
   code-scanning/CI ingestion byte-identically across runs)
 - **Honesty rails**: abstention is the default answer (a clean PR gets
   "nothing to flag", never filler), diffs are treated as hostile data

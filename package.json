@@ -1,5 +1,5 @@
 ﻿{
-  "name": "reviewlab",
+  "name": "@nexhigh/reviewlab",
   "version": "0.1.0",
   "description": "AI first-pass code review that sounds like you â€” abstention-first, citation-enforced, self-hosted.",
   "type": "module",
