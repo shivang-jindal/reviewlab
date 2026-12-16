@@ -234,7 +234,7 @@ node src/cli.js run --diff pr.diff --profile profile.json --explain
 node src/cli.js run --diff pr.diff --profile profile.json --format json
 node src/cli.js run --diff pr.diff --profile profile.json --format sarif
 node src/cli.js feedback <comment-id> --up|--down|--nit
-node --test test/   # 34 tests
+node --test test/   # 45 tests
 ```
 
 ## v0 status
@@ -244,7 +244,7 @@ the same diff + profile + overlay + fixed clock produces byte-identical
 output. The funnel that decides what deserves a human's attention *is* the
 product; model-backed generation plugs in on top (v1).
 
-**Shipped, covered by 34 passing tests:**
+**Shipped, covered by 45 passing tests:**
 
 - **Profile build**: a style profile from a corpus of real reviews
   (`--reviews` JSONL), or a GitHub PR fetch path (`--github --pr --token`)
@@ -256,7 +256,13 @@ product; model-backed generation plugs in on top (v1).
 - **Explain**: `explain` prints the full funnel (N candidates -> M filtered ->
   K emitted) with per-filter reasons
 - **Feedback**: `--up`/`--down`/`--nit` overlay per comment id, `note` for
-  convention text; overlays shift future runs
+  convention text; overlays shift future runs. The overlay is validated on
+  read: corrupt JSON or wrong-shaped fields exit 2 with a clear message
+  instead of crashing the policy filter later
+- **CLI flags**: repeatable `--skip` (every occurrence and comma-separated
+  values accumulate), strict value validation (`--min-reviews`,
+  `--min-confidence`, `--hard-cap`, `--pr`) and rejected extra positional
+  arguments
 - **Machine formats**: `--format json` (the full review json) and
   `--format sarif` (SARIF 2.1.0: severity -> error/warning/note levels,
   topic rules, file+line locations, comment id as fingerprint — drops into

@@ -24,7 +24,7 @@ import { runPipeline } from './run.js';
 import { renderFunnel, renderSarif } from './emit.js';
 import {
   DEFAULT_OVERLAY_PATH, readOverlay, writeOverlay, recordVerdict, addNote,
-  parseCommentId,
+  parseCommentId, OverlayError,
 } from './feedback.js';
 
 export const VERSION = '0.1.0';
@@ -68,6 +68,10 @@ const BOOLEAN_FLAGS = new Set([
   'help', 'version', 'explain', 'dry-run', 'up', 'down', 'nit', 'post',
 ]);
 
+// Flags documented as repeatable (`--skip a --skip b`). parseArgs keeps every
+// occurrence as an array instead of silently letting the last one win.
+const REPEATABLE_FLAGS = new Set(['skip']);
+
 function parseArgs(argv) {
   const flags = {};
   const positional = [];
@@ -80,7 +84,11 @@ function parseArgs(argv) {
     if (a.startsWith('--')) {
       const eq = a.indexOf('=');
       if (eq !== -1) {
-        flags[a.slice(2, eq)] = a.slice(eq + 1);
+        const key = a.slice(2, eq);
+        const val = a.slice(eq + 1);
+        flags[key] = REPEATABLE_FLAGS.has(key) && flags[key] !== undefined
+          ? [].concat(flags[key], val)
+          : val;
         continue;
       }
       const key = a.slice(2);
@@ -90,7 +98,9 @@ function parseArgs(argv) {
       // positional argument
       const nextIsValue = next !== undefined && (!next.startsWith('-') || /^-\d/.test(next));
       if (!BOOLEAN_FLAGS.has(key) && nextIsValue) {
-        flags[key] = next;
+        flags[key] = REPEATABLE_FLAGS.has(key) && flags[key] !== undefined
+          ? [].concat(flags[key], next)
+          : next;
         i++;
       } else {
         flags[key] = true;
@@ -151,12 +161,28 @@ function loadProfile(flags) {
   return parseJsonOrThrow(text, 'profile');
 }
 
+/** Positive integer or undefined; NaN used to slip past the corpus minimum. */
+function parseMinReviews(raw) {
+  if (raw === undefined) return undefined;
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n < 1) {
+    throw new UsageError(`invalid --min-reviews: ${raw} (expected a positive integer)`);
+  }
+  return n;
+}
+
 function loadOverlay(flags) {
   const p = flags.overlay ?? DEFAULT_OVERLAY_PATH;
+  if (!fs.existsSync(p)) {
+    if (flags.overlay) throw new UsageError(`cannot read overlay: ${p}`);
+    return null;
+  }
   try {
-    fs.accessSync(p);
     return readOverlay(p);
-  } catch {
+  } catch (e) {
+    // A corrupt/wrong-shaped overlay is its own clear error (OverlayError,
+    // handled in main); anything else is an unreadable path.
+    if (e instanceof OverlayError) throw e;
     if (flags.overlay) throw new UsageError(`cannot read overlay: ${p}`);
     return null;
   }
@@ -211,7 +237,7 @@ async function cmdProfileBuild(flags, deps) {
     now: deps.now,
     source,
     subjectId: flags['subject-id'],
-    minReviews: flags['min-reviews'] ? Number(flags['min-reviews']) : undefined,
+    minReviews: parseMinReviews(flags['min-reviews']),
   });
 
   fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true });
@@ -280,7 +306,11 @@ async function cmdRun(flags, positional, deps, { forceExplain } = {}) {
     config.hardCap = n;
   }
   if (flags.skip) {
-    config.skipList = String(flags.skip).split(',').map((s) => s.trim()).filter(Boolean);
+    // --skip is repeatable and comma-separated: every occurrence contributes.
+    config.skipList = [].concat(flags.skip)
+      .flatMap((s) => String(s).split(','))
+      .map((s) => s.trim())
+      .filter(Boolean);
   }
 
   const overlay = loadOverlay(flags);
@@ -311,6 +341,7 @@ async function cmdFeedback(flags, positional, deps) {
   checkFlags(flags, new Set(['overlay', 'up', 'down', 'nit']));
   const id = positional[0];
   if (!id) throw new UsageError('feedback needs a comment id (see `id:` line in a draft review)');
+  if (positional.length > 1) throw new UsageError(`unexpected extra argument: ${positional[1]}`);
   if (!parseCommentId(id)) {
     throw new UsageError(`invalid comment id (expected rl:<generator>:<topic>:<file>:<line>): ${id}`);
   }
@@ -395,6 +426,11 @@ export async function main(argv, deps = {}) {
     if (e instanceof UsageError) {
       err(`error: ${e.message}`);
       err('run with --help for usage');
+      return 2;
+    }
+    if (e instanceof OverlayError) {
+      // User-owned file, user-fixable: a clean message, not a stack trace.
+      err(`error: ${e.message}`);
       return 2;
     }
     err(`error: ${e?.stack ?? e}`);

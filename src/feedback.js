@@ -29,6 +29,14 @@ export const WEIGHT_MAX = 1;
 
 export const DEFAULT_OVERLAY_PATH = path.join('.reviewlab', 'overlay.json');
 
+/** The overlay is user-owned repo data: corrupt shapes get a clear error. */
+export class OverlayError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = 'OverlayError';
+  }
+}
+
 export function emptyOverlay() {
   return {
     version: 1,
@@ -61,15 +69,54 @@ export function parseCommentId(id) {
   return { generator, topic, file, line };
 }
 
+/**
+ * Validate the fields the pipeline actually dereferences. A hand-edited or
+ * half-written overlay must fail loudly here instead of crashing later (e.g.
+ * `neverFlag.map is not a function`) or poisoning weights with NaN.
+ */
+export function validateOverlay(parsed, overlayPath = DEFAULT_OVERLAY_PATH) {
+  const bad = (msg) => {
+    throw new OverlayError(`invalid overlay ${overlayPath}: ${msg}`);
+  };
+  if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    bad('expected a JSON object');
+  }
+  if (parsed.version !== undefined && parsed.version !== 1) {
+    bad(`unsupported version ${JSON.stringify(parsed.version)} (expected 1)`);
+  }
+  for (const key of ['comments', 'neverFlag', 'notes']) {
+    if (parsed[key] !== undefined && !Array.isArray(parsed[key])) bad(`${key} must be an array`);
+  }
+  if (parsed.weights !== undefined) {
+    if (parsed.weights === null || typeof parsed.weights !== 'object' || Array.isArray(parsed.weights)) {
+      bad('weights must be an object');
+    }
+    for (const [topic, w] of Object.entries(parsed.weights)) {
+      if (!Number.isFinite(w)) bad(`weights.${topic} must be a finite number`);
+    }
+  }
+  if (parsed.capDelta !== undefined && !Number.isFinite(parsed.capDelta)) {
+    bad('capDelta must be a number');
+  }
+  return parsed;
+}
+
 export function readOverlay(overlayPath) {
+  let raw;
   try {
-    const raw = fs.readFileSync(overlayPath, 'utf8');
-    const parsed = JSON.parse(raw);
-    return { ...emptyOverlay(), ...parsed };
+    raw = fs.readFileSync(overlayPath, 'utf8');
   } catch (err) {
     if (err && err.code === 'ENOENT') return emptyOverlay();
     throw err;
   }
+  let parsed;
+  try {
+    parsed = JSON.parse(raw);
+  } catch (err) {
+    throw new OverlayError(`invalid overlay ${overlayPath}: not valid JSON (${err.message})`);
+  }
+  validateOverlay(parsed, overlayPath);
+  return { ...emptyOverlay(), ...parsed };
 }
 
 export function writeOverlay(overlayPath, overlay) {

@@ -2,6 +2,15 @@
 
 All notable changes to `reviewlab` are documented here. Format: Keep a Changelog; versioning: SemVer.
 
+## [Unreleased]
+
+### Fixed
+
+- `--skip` is documented as repeatable but only the last occurrence survived parsing. Repeated flags (and `--skip=a --skip=b`) now accumulate, and comma-separated values still work.
+- `profile build --min-reviews` accepted `abc`/`0`/`1.5`: `Number(...)` produced `NaN`, and `reviews < NaN` is false, so a tiny corpus silently produced a "learned" profile. Invalid values are now usage errors.
+- A corrupt or wrong-shaped `.reviewlab/overlay.json` crashed later inside the policy filter (or printed a stack trace). `readOverlay` now validates the fields the pipeline dereferences and reports `invalid overlay <path>: ...` with exit 2.
+- `feedback <id> --up extra` silently ignored the extra positional; it is now rejected like every other command.
+
 ## [0.1.0] - 2026-12-04
 
 ### Added
