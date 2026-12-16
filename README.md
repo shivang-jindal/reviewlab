@@ -112,15 +112,12 @@ each comment, stored.
   generated-file detection, dedupe against existing human comments
 - citation requirement enforced at generation time (comment must reference a
   file path + convention/test, or it's dropped)
-- feedback loop: 👍/👎 adjusts profile weights; explicit `/rl nit` and
-  `/rl note <text>` commands in PR comments let maintainers teach it live
+- feedback loop: 👍/👎 adjusts profile weights; explicit `/rl nit`, `/rl note <text>`, and `/rl more|less` commands in PR comments let maintainers teach it live (`/rl more|less` maps to `reviewlab cap more|less`)
 - self-hosted docker image, or fully in-Actions
 
 **v2:**
-- team profiles (blend multiple maintainers, per-directory ownership via
-  CODEOWNERS)
-- `reviewlab audit`: evaluate against historical PRs where human reviews are
-  ground truth — precision, recall, style-match score, published per repo
+- team profiles (blend multiple maintainers, per-directory ownership via CODEOWNERS)
+- `reviewlab audit` dashboard: precision, recall, style-match score published per repo (the harness itself ships in v0)
 - org-wide policy + dashboard
 - optional model routing (local model for diff analysis, your own API key for
   the LLM step — never ours)
@@ -215,7 +212,7 @@ Two details decide whether this is loved or deleted:
   caps, and the audit harness so you can *prove* precision before anyone
   enables it.
 - **Style profiles can encode a maintainer's bad habits.** Allow overrides and
-  a "blind spot" section that deliberately flags what the maintainer *never*
+  a "blind spot" section that deliberately covers what the maintainer *rarely*
   checks (a profile should know its owner's blind spots).
 - **LLM cost per PR.** Hunk-level batching, static pre-filtering, and a hard
   per-PR budget.
@@ -234,7 +231,9 @@ node src/cli.js run --diff pr.diff --profile profile.json --explain
 node src/cli.js run --diff pr.diff --profile profile.json --format json
 node src/cli.js run --diff pr.diff --profile profile.json --format sarif
 node src/cli.js feedback <comment-id> --up|--down|--nit
-node --test test/   # 45 tests
+node src/cli.js cap more|less|reset
+node src/cli.js audit --corpus historical.json --profile profile.json --min-precision 0.8
+node --test test/   # 65 tests
 ```
 
 ## v0 status
@@ -244,7 +243,7 @@ the same diff + profile + overlay + fixed clock produces byte-identical
 output. The funnel that decides what deserves a human's attention *is* the
 product; model-backed generation plugs in on top (v1).
 
-**Shipped, covered by 45 passing tests:**
+**Shipped, covered by 65 passing tests:**
 
 - **Profile build**: a style profile from a corpus of real reviews
   (`--reviews` JSONL), or a GitHub PR fetch path (`--github --pr --token`)
@@ -259,6 +258,19 @@ product; model-backed generation plugs in on top (v1).
   convention text; overlays shift future runs. The overlay is validated on
   read: corrupt JSON or wrong-shaped fields exit 2 with a clear message
   instead of crashing the policy filter later
+- **Cap control** (`/rl more|less`): `cap more|less|reset` stores `capDelta` in
+  the overlay and the policy filter applies it to the effective hard cap
+  (floor 1, ceiling p90; `--hard-cap` still wins). A clamped delta is reported
+  as a warning, never silently ignored
+- **Blind spots**: the profile lists themes the maintainer touches repeatedly
+  but rarely makes the point of a comment (the grey zone between never-flag
+  and always-flag); every run summary names the blind spots it deliberately
+  keeps in scope
+- **Audit harness**: `audit --corpus historical.json` replays the pipeline over
+  historical PR diffs blinded to their human comments and scores precision,
+  recall and noise ratio per PR and in aggregate, with optional
+  `--min-precision`/`--min-recall` gates (exit 1 on failure). Empty
+  denominators report `n/a`, never a fake number
 - **CLI flags**: repeatable `--skip` (every occurrence and comma-separated
   values accumulate), strict value validation (`--min-reviews`,
   `--min-confidence`, `--hard-cap`, `--pr`) and rejected extra positional
@@ -273,10 +285,11 @@ product; model-backed generation plugs in on top (v1).
   same inputs always yield identical bytes
 - **Tests**: policy funnel math and caps, citation verification (including
   forged/invalid anchors), sanitize adversarial cases, overlay effects,
-  profile extraction, the determinism gate (two runs, identical output), CLI
-  exit codes, SARIF shape/parity/determinism
+  profile extraction, blind-spot classification, audit matching and gates,
+  the determinism gate (two runs, identical output), CLI exit codes,
+  SARIF shape/parity/determinism
 
 **Deferred (v1+, documented, not silently dropped):** LLM provider adapters
 (the zero-dep core stays provider-free; adapters ship as separate packages),
-PR comment posting, the audit-precision dashboard, and the
-"blind spot" profile section promised in Risks above.
+PR comment posting, the audit dashboard/reports and blind human style-match
+rating (the audit harness itself ships in v0).

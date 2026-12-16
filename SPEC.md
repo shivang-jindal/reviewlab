@@ -56,6 +56,9 @@
 
 `blindSpots` is deliberate and surfaced in every run summary: a profile should
 know what its owner *doesn't* catch, and the bot should cover exactly that.
+v0 approximates it from the comment corpus: a theme touched in >= 2 reviews but
+made the primary concern of < 25% of them (the grey zone between `neverFlag`,
+which has zero flags, and `alwaysFlag`, which has >= 25%).
 
 ## 3. Corpus ingestion
 
@@ -161,7 +164,8 @@ it's what turns silence from "did it even run?" into "it ran and found nothing."
 - `/rl note <text>` appends a repo-specific convention ("we never use
   `any`—even internally") to the overlay, retrievable in future runs.
 - `/rl more` / `/rl less` adjusts the hard cap by ±1 with a floor of 1 and
-  ceiling of p90.
+  ceiling of p90 (v0: `reviewlab cap more|less`, stored as `capDelta` in the
+  overlay and applied by the policy filter; `--hard-cap` overrides it).
 - All overlays are stored in `.reviewlab/overlay.json` in the repo, so they're
   reviewable, versioned, and portable.
 
@@ -202,6 +206,16 @@ Controls:
    - style match: blind side-by-side rating (human raters, optional)
 4. report per repo; gate default thresholds before enabling the bot
 ```
+
+v0 harness (`reviewlab audit --corpus <file> --profile <file>`): the corpus is
+JSON `{ repo?, prs: [{ id?, diff, comments: [{ path, line, body }] }] }`; each
+PR's diff is replayed through the pipeline blinded to `comments`, then bot and
+human comments are matched one-to-one (same path, line distance <= adjacency,
+same theme topic or concern/body cosine >= 0.5). It reports per-PR and
+aggregate precision, recall and noise ratio plus optional
+`--min-precision`/`--min-recall` gates (exit 1 on failure). Empty denominators
+are reported as n/a, never as a fake 0 or 1. Style match (blind human rating)
+remains deferred.
 
 Ship the harness *before* the bot. A maintainer who sees
 "precision 0.86 on your last 50 PRs" installs; a maintainer who's told

@@ -4,8 +4,15 @@ All notable changes to `reviewlab` are documented here. Format: Keep a Changelog
 
 ## [Unreleased]
 
+### Added
+
+- `reviewlab cap more|less|reset` (`/rl more` / `/rl less`): the stored `capDelta` is now applied by the policy filter to the effective hard cap, clamped to [1, p90]. An explicit `--hard-cap` still wins, and a clamped delta is surfaced as a warning instead of being silently ignored.
+- Blind spots in the profile: themes the maintainer touches repeatedly but rarely makes the point of a comment (the grey zone between never-flag and always-flag) are classified at build time and named in every run summary, so the bot deliberately covers them.
+- `reviewlab audit`: evaluation harness that replays the pipeline over historical PR diffs (JSON corpus, blinded to the human comments) and reports precision, recall and noise ratio per PR and aggregate, with `--min-precision` / `--min-recall` gates (exit 1 on failure) and `--format json`.
+
 ### Fixed
 
+- A fractional `capDelta` in the overlay is rejected on read (it must be an integer) instead of producing a half-comment cap.
 - `--skip` is documented as repeatable but only the last occurrence survived parsing. Repeated flags (and `--skip=a --skip=b`) now accumulate, and comma-separated values still work.
 - `profile build --min-reviews` accepted `abc`/`0`/`1.5`: `Number(...)` produced `NaN`, and `reviews < NaN` is false, so a tiny corpus silently produced a "learned" profile. Invalid values are now usage errors.
 - A corrupt or wrong-shaped `.reviewlab/overlay.json` crashed later inside the policy filter (or printed a stack trace). `readOverlay` now validates the fields the pipeline dereferences and reports `invalid overlay <path>: ...` with exit 2.
