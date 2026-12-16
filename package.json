@@ -4,7 +4,7 @@
   "description": "AI first-pass code review that sounds like you â€” abstention-first, citation-enforced, self-hosted.",
   "type": "module",
   "bin": {
-    "reviewlab": "./src/cli.js"
+    "reviewlab": "src/cli.js"
   },
   "scripts": {
     "test": "node --test test/"
