@@ -37,6 +37,7 @@ const HELP = `reviewlab ${VERSION} — AI first-pass code review that sounds lik
 usage:
   reviewlab profile build --reviews <file> [--out <file>] [--subject-id <id>]
   reviewlab profile build --github <owner/repo> --pr <n> --token <t> [--out <file>]
+  reviewlab profile show <file> [--json]
   reviewlab run --diff <file> --profile <file> [--explain] [--format md|json|sarif]
   reviewlab run --pr <n> --github <owner/repo> --token <t> --profile <file>
   reviewlab explain <same flags as run>       run and print the policy funnel
@@ -264,18 +265,47 @@ async function cmdProfileBuild(flags, deps) {
 
   const s = profile.style;
   deps.stdout('profile build');
-  deps.stdout(`  ├─ learning from ${profile.corpus.reviews} merged reviews (${profile.corpus.comments} comments, source: ${source})`);
-  deps.stdout(`  ├─ verbosity: median ${profile.verbosity.commentsPerPrMedian} comments/PR, p90 = ${profile.verbosity.p90} (hardCap ${profile.verbosity.hardCap})`);
-  deps.stdout(`  ├─ focus order: ${profile.focusOrder.join(' → ') || '(none)'}`);
-  deps.stdout(`  ├─ always flags: ${profile.alwaysFlag.map((e) => `${e.id} (${e.weight})`).join(', ') || '(none)'}`);
-  deps.stdout(`  ├─ never flags: ${profile.neverFlag.map((e) => e.id).join(', ') || '(none)'}`);
-  deps.stdout(`  ├─ blind spots: ${profile.blindSpots.join(', ') || '(none detected)'}`);
-  deps.stdout(`  ├─ style: ${s.tone}, questions ${Math.round(s.questionRatio * 100)}%, emoji ${s.emoji ? 'yes' : 'no'}, code suggestions ${Math.round(s.suggestionRate * 100)}%`);
-  deps.stdout(`  └─ wrote ${out}`);
+  for (const line of profileSummaryLines(profile, out)) deps.stdout(line);
   for (const w of profile.warnings ?? []) deps.stderr(`warning: ${w}`);
   if (profile.fallback) {
     deps.stderr(`warning: fallback profile in effect (need >= ${MIN_CORPUS_REVIEWS} reviews for a learned profile)`);
   }
+  return 0;
+}
+
+/** The shared human summary of a profile (build writes it, show prints it). */
+function profileSummaryLines(profile, sourceLabel) {
+  const s = profile.style ?? {};
+  const corpus = profile.corpus ?? {};
+  return [
+    `  ├─ learning from ${corpus.reviews ?? 0} merged reviews (${corpus.comments ?? 0} comments, source: ${corpus.source ?? sourceLabel ?? 'unknown'})`,
+    `  ├─ verbosity: median ${profile.verbosity?.commentsPerPrMedian} comments/PR, p90 = ${profile.verbosity?.p90} (hardCap ${profile.verbosity?.hardCap})`,
+    `  ├─ focus order: ${(profile.focusOrder ?? []).join(' → ') || '(none)'}`,
+    `  ├─ always flags: ${(profile.alwaysFlag ?? []).map((e) => `${e.id} (${e.weight})`).join(', ') || '(none)'}`,
+    `  ├─ never flags: ${(profile.neverFlag ?? []).map((e) => e.id).join(', ') || '(none)'}`,
+    `  ├─ blind spots: ${(profile.blindSpots ?? []).join(', ') || '(none detected)'}`,
+    `  ├─ style: ${s.tone}, questions ${Math.round((s.questionRatio ?? 0) * 100)}%, emoji ${s.emoji ? 'yes' : 'no'}, code suggestions ${Math.round((s.suggestionRate ?? 0) * 100)}%`,
+    `  └─ wrote ${sourceLabel}`,
+  ];
+}
+
+/**
+ * `profile show <file> [--json]` - inspect a built profile without rebuilding:
+ * the same summary `profile build` prints, or the raw JSON for tooling.
+ */
+function cmdProfileShow(flags, positional, deps) {
+  checkFlags(flags, new Set(['json']));
+  const file = positional[0];
+  if (!file) throw new UsageError('usage: reviewlab profile show <file> [--json]');
+  const text = readFileOrThrow(file, 'profile file');
+  const profile = parseJsonOrThrow(text, 'profile file');
+  if (flags.json) {
+    deps.stdout(`${JSON.stringify(profile, null, 2)}\n`);
+    return 0;
+  }
+  deps.stdout(`profile show ${file}`);
+  for (const line of profileSummaryLines(profile, file)) deps.stdout(line);
+  for (const w of profile.warnings ?? []) deps.stderr(`warning: ${w}`);
   return 0;
 }
 
@@ -485,8 +515,9 @@ export async function main(argv, deps = {}) {
     const sub = positional[1];
 
     if (cmd === 'profile') {
-      if (sub !== 'build') throw new UsageError('usage: reviewlab profile build --reviews <file> | --github <o/r> --pr <n> --token <t>');
-      return await cmdProfileBuild(flags, d);
+      if (sub === 'build') return await cmdProfileBuild(flags, d);
+      if (sub === 'show') return cmdProfileShow(flags, positional.slice(2), d);
+      throw new UsageError('usage: reviewlab profile build --reviews <file> | --github <o/r> --pr <n> --token <t>\n       reviewlab profile show <file> [--json]');
     }
     if (cmd === 'run') {
       return await cmdRun(flags, positional.slice(1), d, { forceExplain: false });

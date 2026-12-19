@@ -268,3 +268,20 @@ test('cli: run applies capDelta (floor 1 / ceiling p90) and --hard-cap still win
   const override = JSON.parse((await run(runArgs('--overlay', p, '--hard-cap', '1', '--format', 'json'))).stdout);
   assert.equal(override.profile.hardCap, 1);
 });
+
+test('profile show prints a built profile summary, or its JSON', async () => {
+  const shown = await run(['profile', 'show', PROFILE]);
+  assert.equal(shown.code, 0, shown.stderr);
+  assert.match(shown.stdout, /^profile show .*profile\.json/);
+  assert.match(shown.stdout, /learning from \d+ merged reviews/);
+  assert.match(shown.stdout, /hardCap \d+/);
+  assert.match(shown.stdout, /wrote .*profile\.json/);
+
+  const asJson = await run(['profile', 'show', PROFILE, '--json']);
+  assert.equal(asJson.code, 0);
+  assert.equal(JSON.parse(asJson.stdout).version, 1);
+
+  const missing = await run(['profile', 'show', join(tmpdir(), 'definitely-missing.json')]);
+  assert.equal(missing.code, 2);
+  assert.match(missing.stderr, /cannot read profile file/);
+});

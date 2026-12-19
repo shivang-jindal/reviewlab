@@ -243,7 +243,7 @@ the same diff + profile + overlay + fixed clock produces byte-identical
 output. The funnel that decides what deserves a human's attention *is* the
 product; model-backed generation plugs in on top (v1).
 
-**Shipped, covered by 65 passing tests:**
+**Shipped, covered by 70 passing tests:**
 
 - **Profile build**: a style profile from a corpus of real reviews
   (`--reviews` JSONL), or a GitHub PR fetch path (`--github --pr --token`)

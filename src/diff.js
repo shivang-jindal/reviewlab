@@ -59,14 +59,17 @@ export function parseDiff(text) {
     }
     if (line.startsWith('new file mode')) {
       status = 'added';
+      if (current) current.status = 'added';
       continue;
     }
     if (line.startsWith('deleted file mode')) {
       status = 'deleted';
+      if (current) current.status = 'deleted';
       continue;
     }
     if (line.startsWith('rename from ') || line.startsWith('rename to ')) {
       status = 'renamed';
+      if (current) current.status = 'renamed';
       continue;
     }
     if (line.startsWith('--- ')) {
@@ -100,6 +103,7 @@ export function parseDiff(text) {
       hunk = {
         header: hm[5] ?? '',
         oldStart, oldCount, newStart, newCount,
+        oldLeft: oldCount, newLeft: newCount,
         lines: [],
       };
       current.hunks.push(hunk);
@@ -107,7 +111,13 @@ export function parseDiff(text) {
     }
     if (!hunk || !current) continue;
     const tag = line[0];
+    // Trust the hunk header's line counts: the empty string after the final
+    // newline (and "\ No newline" markers) must not become phantom context.
+    const hasOld = hunk.oldLeft > 0;
+    const hasNew = hunk.newLeft > 0;
     if (tag === '+') {
+      if (!hasNew) continue;
+      hunk.newLeft -= 1;
       const text0 = line.slice(1);
       const rec = { type: 'add', text: text0 };
       hunk.lines.push(rec);
@@ -115,10 +125,15 @@ export function parseDiff(text) {
       continue;
     }
     if (tag === '-') {
+      if (!hasOld) continue;
+      hunk.oldLeft -= 1;
       hunk.lines.push({ type: 'del', text: line.slice(1) });
       continue;
     }
     if (tag === ' ' || line === '') {
+      if (!hasOld || !hasNew) continue;
+      hunk.oldLeft -= 1;
+      hunk.newLeft -= 1;
       hunk.lines.push({ type: 'ctx', text: line === '' ? '' : line.slice(1) });
       continue;
     }
